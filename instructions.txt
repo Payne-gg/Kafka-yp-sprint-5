@@ -1,0 +1,353 @@
+Создайте новый конфигурационный файл ca.cnf:
+[ policy_match ]
+countryName = match
+stateOrProvinceName = match
+organizationName = match
+organizationalUnitName = optional
+commonName = supplied
+emailAddress = optional
+
+
+[ req ]
+prompt = no
+distinguished_name = dn
+default_md = sha256
+default_bits = 4096
+x509_extensions = v3_ca
+
+
+[ dn ]
+countryName = RU
+organizationName = Yandex
+organizationalUnitName = Practice
+localityName = Moscow
+commonName = yandex-practice-kafka-ca
+
+
+[ v3_ca ]
+subjectKeyIdentifier = hash
+basicConstraints = critical,CA:true
+authorityKeyIdentifier = keyid:always,issuer:always
+keyUsage = critical,keyCertSign,cRLSign 
+Пояснение:
+Файл ca.cnf — конфигурационный файл для создания сертификатов и ключей с использованием OpenSSL. Он содержит несколько секций, каждая из которых определяет параметры для генерации сертификата. Ниже приведено подробное описание каждой секции:
+[ policy_match ]
+Эта секция определяет, какие поля должны совпадать при проверке сертификата.
+countryName = match — это значит, что поле countryName должно совпадать с указанным значением.
+stateOrProvinceName = match — указанное поле должно совпадать с указанным значением.
+organizationName = match — аналогично предыдущим, поле должно совпадать с указанным значением.
+organizationalUnitName = optional — значит, поле organizationalUnitName необязательное.
+commonName = supplied — значение этого поля должен предоставить пользователь.
+emailAddress = optional — поле необязательное.
+[ req ]
+Эта секция определяет параметры для запроса на создание сертификата.
+prompt = no отключает запрос на ввод данных, используя значения по умолчанию.
+distinguished_name = dn указывает, что для DN (Distinguished Name) будет использоваться секция [ dn ].
+default_md = sha256 устанавливает алгоритм хеширования по умолчанию на SHA-256.
+default_bits = 4096 устанавливает размер ключа по умолчанию на 4096 бит.
+x509_extensions = v3_ca указывает, что будут использоваться расширения X.509 из секции [ v3_ca ].
+[ dn ]
+Эта секция определяет значения для полей DN, которые будут использоваться при создании сертификата.
+countryName указывает страну.
+organizationName — название организации.
+localityName — местоположение.
+commonName — общее имя для сертификата.
+[ v3_ca ]
+Эта секция определяет расширения для сертификата, указывая, что он будет использоваться как сертификат центра сертификации (CA).
+subjectKeyIdentifier = hash указывает, что идентификатор ключа субъекта будет вычисляться как хеш.
+basicConstraints = critical,CA:true значит, что сертификат является критическим и может использоваться как CA.
+authorityKeyIdentifier = keyid:always,issuer:always указывает, что всегда будет включён идентификатор ключа центра сертификации и указан его издатель.
+keyUsage = critical,keyCertSign,cRLSign означает, что сертификат может использоваться для критических операций, например, для подписания сертификатов и создания списков отзыва сертификатов (CRL).
+Шаг 3. Создадим корневой сертификат (Root CA)
+Создайте новый сертификатный запрос без шифрования приватного ключа:
+
+openssl req -new -nodes -x509 -days 365 -newkey rsa:2048 -keyout ca.key -out ca.crt -config ca.cnf 
+Поясним:
+-x509 создаёт самоподписанный сертификат (CA).
+-days 365 задаёт срок действия сертификата (365 дней).
+-newkey rsa:2048 создаёт 2048-битный RSA-ключ.
+-keyout ca.key сохраняет приватный ключ CA в ca.key.
+-out ca.crt сохраняет сертификат CA в ca.crt.
+-config ca.cnf использует файл конфигурации ca.cnf.
+Шаг 4. Создадим файл для хранения сертификата безопасности
+Объединим сертификат CA (ca.crt) и его ключ (ca.key) в один файл ca.pem:
+
+cat ca.crt ca.key > ca.pem 
+Шаг 5. Создадим файл конфигурации для брокера
+Создайте новый конфигурационный файл kafka-1-creds/kafka-1.cnf:
+[req]
+prompt = no
+distinguished_name = dn
+default_md = sha256
+default_bits = 4096
+req_extensions = v3_req
+
+
+[ dn ]
+countryName = RU
+organizationName = Yandex
+organizationalUnitName = Practice
+localityName = Moscow
+commonName = kafka-1
+
+
+[ v3_ca ]
+subjectKeyIdentifier = hash
+basicConstraints = critical,CA:true
+authorityKeyIdentifier = keyid:always,issuer:always
+keyUsage = critical,keyCertSign,cRLSign
+
+
+[ v3_req ]
+subjectKeyIdentifier = hash
+basicConstraints = CA:FALSE
+nsComment = "OpenSSL Generated Certificate"
+keyUsage = critical, digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth, clientAuth
+subjectAltName = @alt_names
+
+
+[ alt_names ]
+DNS.1 = kafka-1
+DNS.2 = kafka-1-external
+DNS.3 = localhost 
+Шаг 6. Создадим приватный ключ и запрос на сертификат (CSR)
+
+openssl req -new \
+    -newkey rsa:2048 \
+    -keyout kafka-1-creds/kafka-1.key \
+    -out kafka-1-creds/kafka-1.csr \
+    -config kafka-1-creds/kafka-1.cnf \
+    -nodes 
+Поясним:
+-newkey rsa2048 создаёт 2048-битный RSA-ключ.
+-keyout kafka-1-creds/kafka-1.key сохраняет приватный ключ брокера.
+-out kafka-1-creds/kafka-1.csr создаёт CSR-запрос для брокера.
+-config kafka-1-creds/kafka-1.cnf использует конфигурацию брокера.
+-nodes не шифрует приватный ключ.
+Шаг 7. Создадим сертификат брокера, подписанный CA
+
+openssl x509 -req \
+    -days 3650 \
+    -in kafka-1-creds/kafka-1.csr \
+    -CA ca.crt \
+    -CAkey ca.key \
+    -CAcreateserial \
+    -out kafka-1-creds/kafka-1.crt \
+    -extfile kafka-1-creds/kafka-1.cnf \
+    -extensions v3_req 
+Поясним:
+-days 3650 задаёт срок действия сертификата (10 лет).
+-in kafka-1-creds/kafka-1.csr определяет входной CSR.
+-CA ca.crt -CAkey ca.key — сертификат и ключ CA.
+-CAcreateserial создаёт серийный номер.
+-out kafka-1-creds/kafka-1.crt сохраняет готовый сертификат.
+-extfile kafka-1-creds/kafka-1.cnf -extensions v3_req задаёт расширения сертификата.
+Шаг 8. Создадим PKCS12-хранилище
+Создайте PKCS12-хранилище с сертификатом брокера:
+
+openssl pkcs12 -export \
+    -in kafka-1-creds/kafka-1.crt \
+    -inkey kafka-1-creds/kafka-1.key \
+    -chain \
+    -CAfile ca.pem \
+    -name kafka-1 \
+    -out kafka-1-creds/kafka-1.p12 \
+    -password pass:your-password 
+Параметры:
+-export создаёт PKCS12-хранилище.
+-in kafka-1-creds/kafka-1.crt — сертификат брокера.
+-inkey kafka-1-creds/kafka-1.key — ключ брокера.
+-chain -CAfile ca.pem — сертификатная цепочка с CA.
+-name kafka-1 — имя PKCS12-хранилища.
+-out kafka-1-creds/kafka-1.p12 сохраняет PKCS12-файл.
+-password pass:your-password задаёт пароль хранилища (your-password).
+Шаг 9. Создадим keystore для Kafka
+
+keytool -importkeystore \
+    -deststorepass your-password \
+    -destkeystore kafka-1-creds/kafka.kafka-1.keystore.pkcs12 \
+    -srckeystore kafka-1-creds/kafka-1.p12 \
+    -deststoretype PKCS12  \
+    -srcstoretype PKCS12 \
+    -noprompt \
+    -srcstorepass your-password 
+Параметры:
+keytool — утилита Java для работы с keystore.
+-destkeystore kafka-1-creds/kafka.kafka-1.keystore.pkcs12 создаёт PKCS12-хранилище.
+-srckeystore kafka-1-creds/kafka-1.p12 использует PKCS12-файл брокера.
+-srcstorepass your-password — пароль (your-password).
+Шаг 10. Создадим truststore для Kafka
+
+keytool -import \
+    -file ca.crt \
+    -alias ca \
+    -keystore kafka-1-creds/kafka.kafka-1.truststore.jks \
+    -storepass your-password \
+    -noprompt 
+Параметры:
+keytool — утилита Java для работы с truststore.
+-file ca.crt — путь к CA сертификату.
+-alias ca — алиас для сертификата.
+-keystore kafka.truststore.jks — имя файла truststore.
+-storepass your-truststore-password — пароль для truststore.
+-noprompt определяет, что нужно автоматически доверять сертификату без подтверждения.
+Шаг 11. Сохраним пароли
+Создайте файлы с паролями, которые указывали в предыдущих командах:
+
+echo "your-password" > kafka-1-creds/kafka-1_sslkey_creds
+echo "your-password" > kafka-1-creds/kafka-1_keystore_creds
+echo "your-password" > kafka-1-creds/kafka-1_truststore_creds 
+
+
+
+Настройка SSL подключения
+Настроим SSL/TLS для шифрования данных в Apache Kafka, чтобы передача сообщений была безопасной. Для этого:
+настроим брокеры для работы с SSL;
+добавим SSL в клиентский код (продюсер и консьюмер).
+Рядом с созданной директорией kafka-1-creds создайте docker compose, обновлённый настройками SSL:
+
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.4
+    restart: always
+    container_name: zookeeper
+    hostname: zookeeper
+    ports:
+      - "2181:2181"
+    volumes:
+      - data-zookeeper-log-1:/var/lib/zookeeper/log
+      - data-zookeeper-data-1:/var/lib/zookeeper/data
+    networks:
+      - confluent
+    environment:
+      ZOOKEEPER_SERVER_ID: 1
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_INIT_LIMIT: 5
+      ZOOKEEPER_SYNC_LIMIT: 2
+  kafka-1:
+    image: confluentinc/cp-kafka:7.4.4
+    restart: always
+    container_name: kafka-1
+    hostname: kafka-1
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "9093:9093"
+    networks:
+      - confluent
+    volumes:
+      - data-kafka-1:/var/lib/kafka/data
+      - ./kafka-1-creds:/etc/kafka/secrets
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: true
+      KAFKA_DELETE_TOPIC_ENABLE: true
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,SSL://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,SSL://localhost:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,SSL:SSL
+      KAFKA_SSL_KEYSTORE_FILENAME: kafka.kafka-1.keystore.pkcs12
+      KAFKA_SSL_KEYSTORE_CREDENTIALS: kafka-1_keystore_creds
+      KAFKA_SSL_KEY_CREDENTIALS: kafka-1_sslkey_creds
+      KAFKA_SSL_TRUSTSTORE_FILENAME: kafka.kafka-1.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_CREDENTIALS: kafka-1_truststore_creds
+      KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: https
+volumes:
+  data-zookeeper-log-1:
+  data-zookeeper-data-1:
+  data-kafka-1:
+networks:
+  confluent: 
+Пояснение:
+KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,SSL:SSL:
+Определяет способы подключения к брокеру.
+PLAINTEXT:PLAINTEXT — позволяет обычное соединение (без шифрования).
+SSL:SSL — позволяет зашифрованное соединение.
+KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,SSL://localhost:9093:
+Указывает адреса, которые Kafka будет использовать для подключения клиентов.
+PLAINTEXT://localhost:9092 — обычное соединение.
+SSL://localhost:9093 — защищённое соединение по SSL/TLS.
+KAFKA_SSL_KEYSTORE_CREDENTIALS: credentials:
+Указывает файл, содержащий учётные данные (пароль) для Keystore.
+KAFKA_SSL_KEY_PASSWORD: password:
+Пароль для закрытого ключа (private key), хранящегося в Keystore.
+Используется для расшифровки закрытого ключа и проверки подлинности сервера при установлении SSL-соединения.
+Важно: в продакшене нужно отключить PLAINTEXT и использовать только SSL:
+KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SSL:SSL
+KAFKA_ADVERTISED_LISTENERS: SSL://localhost:9093
+Конфигурация SSL-хранилищ
+Keystore (kafka.kafka-1.keystore.pkcs12):
+Хранит сертификаты Kafka для шифрования.
+KAFKA_SSL_KEYSTORE_PASSWORD: password — пароль для Keystore.
+kafka.kafka-1.truststore.jks:
+Хранит доверенные сертификаты, чтобы брокер мог проверять клиентов.
+KAFKA_SSL_TRUSTSTORE_CREDENTIALS: credentials — указывает файл с паролем.
+KAFKA_SSL_KEY_PASSWORD: password:
+Пароль для закрытого ключа внутри Keystore.
+KAFKA_SSL_CLIENT_AUTH: required:
+Требует аутентификацию клиентов по SSL-сертификатам.
+Можно использовать "requested" (если не все клиенты имеют сертификаты).
+Чтобы открыть SSL-соединение с брокером kafka-1 и проверить, что всё работает корректно, выполните:
+
+openssl s_client -connect localhost:9093 -tls1_3 -showcerts 
+Закройте соединение, нажав Ctrl+C.
+Подведём промежуточный итог. Вы добавили SSL-слушатель к брокеру, создали центр сертификации (CA), создали хранилища ключей для брокеров, импортировали CA в хранилище ключей брокера и настроили SSL соединение.
+Настройка консьюмера и продюсера
+Возьмите продюсер и любой консьюмер, которые вы писали в итоговом проекте первого модуля или напишите простейшие варианты продюсера и консьюмера. Расширьте их SSL настройками.
+Конфигурация SSL в коде будет выглядеть так:
+Код для Kafka SSL продюсера:
+
+import uuid
+from confluent_kafka import Producer
+
+if __name__ == "__main__":
+    producer_conf = {
+        "bootstrap.servers": "localhost:9093",
+        "security.protocol": "SSL",
+        "ssl.ca.location": "ca.crt",  # Сертификат центра сертификации
+        "ssl.certificate.location": "kafka-1-creds/kafka-1.crt",  # Сертификат клиента Kafka
+        "ssl.key.location": "kafka-1-creds/kafka-1.key",  # Приватный ключ для клиента Kafka
+    }
+    producer = Producer(producer_conf)
+    key = f"key-{uuid.uuid4()}"
+    value = "SSL message"
+    producer.produce(
+        "ssl-topic",
+        key=key,
+        value=value,
+    )
+    producer.flush()
+    print(f"Отправлено сообщение: {key=}, {value=}") 
+Код для Kafka SSL консьюмера:
+
+from confluent_kafka import Consumer
+
+if __name__ == "__main__":
+    consumer_conf = {
+        "bootstrap.servers": "localhost:9093",
+        "group.id": "consumer-ssl-group",
+        "auto.offset.reset": "earliest",
+        "security.protocol": "SSL",
+        "ssl.ca.location": "ca.crt",  # Сертификат центра сертификации
+        "ssl.certificate.location": "kafka-1-creds/kafka-1.crt",  # Сертификат клиента Kafka
+        "ssl.key.location": "kafka-1-creds/kafka-1.key",  # Приватный ключ для клиента Kafka
+    }
+    consumer = Consumer(consumer_conf)
+    consumer.subscribe(["ssl-topic"])
+    try:
+        while True:
+            message = consumer.poll(0.1)
+            if message is None:
+                continue
+            if message.error():
+                print(f"Ошибка: {message.error()}")
+                continue
+            key = message.key().decode("utf-8")
+            value = message.value().decode("utf-8")
+            print(f"Получено сообщение: {key=}, {value=}, offset={message.offset()}")
+    finally:
+        consumer.close() 

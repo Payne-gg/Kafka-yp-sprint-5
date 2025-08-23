@@ -1,0 +1,27 @@
+[req]
+prompt = no
+distinguished_name = dn
+default_md = sha256
+default_bits = 4096
+req_extensions = v3_req
+
+[dn]
+C = RU
+O = Yandex
+OU = Practice
+L = Moscow
+CN = kafka-1
+
+[v3_req]
+subjectKeyIdentifier = hash
+basicConstraints = CA:FALSE
+nsComment = "OpenSSL Generated Certificate"
+keyUsage = critical, digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth, clientAuth
+subjectAltName = @alt_names
+
+[alt_names]
+DNS.1 = kafka-1
+DNS.2 = kafka-1
+DNS.3 = localhost
+IP.1 = 127.0.0.1
