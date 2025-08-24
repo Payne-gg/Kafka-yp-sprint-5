@@ -26,15 +26,15 @@ services:
     depends_on:
       - zookeeper
     ports:
-      - "19093:19093"  # Внешний SSL-порт для клиентов (localhost)
+      - "19193:19193"  # Внешний SSL-порт для клиентов (localhost)
     networks:
       - confluent
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
       # Два слушателя: внутренний для репликации и внешний для клиента
-      KAFKA_LISTENERS: SSL://0.0.0.0:9093,SSL_HOST://0.0.0.0:19093
-      KAFKA_ADVERTISED_LISTENERS: SSL://kafka-1:9093,SSL_HOST://localhost:19093
+      KAFKA_LISTENERS: SSL://0.0.0.0:9093,SSL_HOST://0.0.0.0:19193
+      KAFKA_ADVERTISED_LISTENERS: SSL://kafka-1:9093,SSL_HOST://localhost:19193
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SSL:SSL,SSL_HOST:SSL
       KAFKA_INTER_BROKER_LISTENER_NAME: SSL
       # Типы хранилищ
@@ -74,14 +74,14 @@ services:
     depends_on:
       - zookeeper
     ports:
-      - "29093:29093"  # Внешний SSL-порт для клиентов (localhost)
+      - "29193:29193"  # Внешний SSL-порт для клиентов (localhost)
     networks:
       - confluent
     environment:
       KAFKA_BROKER_ID: 2
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_LISTENERS: SSL://0.0.0.0:9093,SSL_HOST://0.0.0.0:29093
-      KAFKA_ADVERTISED_LISTENERS: SSL://kafka-2:9093,SSL_HOST://localhost:29093
+      KAFKA_LISTENERS: SSL://0.0.0.0:9093,SSL_HOST://0.0.0.0:29193
+      KAFKA_ADVERTISED_LISTENERS: SSL://kafka-2:9093,SSL_HOST://localhost:29193
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SSL:SSL,SSL_HOST:SSL
       KAFKA_INTER_BROKER_LISTENER_NAME: SSL
       KAFKA_SSL_KEYSTORE_TYPE: PKCS12
@@ -112,14 +112,14 @@ services:
     depends_on:
       - zookeeper
     ports:
-      - "39093:39093"  # Внешний SSL-порт для клиентов (localhost)
+      - "39193:39193"  # Внешний SSL-порт для клиентов (localhost)
     networks:
       - confluent
     environment:
       KAFKA_BROKER_ID: 3
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_LISTENERS: SSL://0.0.0.0:9093,SSL_HOST://0.0.0.0:39093
-      KAFKA_ADVERTISED_LISTENERS: SSL://kafka-3:9093,SSL_HOST://localhost:39093
+      KAFKA_LISTENERS: SSL://0.0.0.0:9093,SSL_HOST://0.0.0.0:39193
+      KAFKA_ADVERTISED_LISTENERS: SSL://kafka-3:9093,SSL_HOST://localhost:39193
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SSL:SSL,SSL_HOST:SSL
       KAFKA_INTER_BROKER_LISTENER_NAME: SSL
       KAFKA_SSL_KEYSTORE_TYPE: PKCS12

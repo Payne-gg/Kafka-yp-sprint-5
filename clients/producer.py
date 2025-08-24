@@ -14,7 +14,7 @@ from confluent_kafka import Producer, KafkaError
 CA_PATH = "certs/ca/ca.crt"
 CERT_PATH = "certs/clients/producer/producer-client.crt"
 KEY_PATH = "certs/clients/producer/producer-client.key"
-BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "localhost:19093")  # можно переопределить переменной окружения
+BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "localhost:19193,localhost:29193,localhost:39193")  # можно переопределить переменной окружения
 
 
 def validate_files() -> Optional[str]:
