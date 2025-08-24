@@ -5,7 +5,7 @@ services:
     container_name: zookeeper
     hostname: zookeeper
     ports:
-      - "2181:2181"
+      - "2181:2181"  # Порт клиента Zookeeper
     environment:
       ZOOKEEPER_SERVER_ID: 1
       ZOOKEEPER_CLIENT_PORT: 2181
@@ -26,36 +26,45 @@ services:
     depends_on:
       - zookeeper
     ports:
-      - "19093:19093"
+      - "19093:19093"  # Внешний SSL-порт для клиентов (localhost)
     networks:
       - confluent
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      # Два слушателя: внутренний для репликации и внешний для клиента
       KAFKA_LISTENERS: SSL://0.0.0.0:9093,SSL_HOST://0.0.0.0:19093
       KAFKA_ADVERTISED_LISTENERS: SSL://kafka-1:9093,SSL_HOST://localhost:19093
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SSL:SSL,SSL_HOST:SSL
       KAFKA_INTER_BROKER_LISTENER_NAME: SSL
+      # Типы хранилищ
       KAFKA_SSL_KEYSTORE_TYPE: PKCS12
       KAFKA_SSL_TRUSTSTORE_TYPE: JKS
+      # Имена файлов хранилищ (монтируются в /etc/kafka/secrets)
       KAFKA_SSL_KEYSTORE_FILENAME: kafka.kafka-1.keystore.pkcs12
       KAFKA_SSL_KEYSTORE_CREDENTIALS: kafka-1_keystore_creds
       KAFKA_SSL_KEY_CREDENTIALS: kafka-1_sslkey_creds
       KAFKA_SSL_TRUSTSTORE_FILENAME: kafka.kafka-1.truststore.jks
       KAFKA_SSL_TRUSTSTORE_CREDENTIALS: kafka-1_truststore_creds
+      # Требуем клиентскую аутентификацию по сертификату
       KAFKA_SSL_CLIENT_AUTH: required
+      # Проверка имени хоста в сертификате
       KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: https
+      # Преобразование SSL Principal: из CN в имя пользователя
       KAFKA_SSL_PRINCIPAL_MAPPING_RULES: RULE:^CN=(.*?),.*$/$1/,DEFAULT
+      # Включаем авторизацию по ACL
       KAFKA_AUTHORIZER_CLASS_NAME: kafka.security.authorizer.AclAuthorizer
       KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
+      # Суперпользователи: брокеры и администратор
       KAFKA_SUPER_USERS: User:kafka-1;User:kafka-2;User:kafka-3;User:admin
+      # Параметры встроенных системных топиков
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
     volumes:
       - data-kafka-1:/var/lib/kafka/data
-      - ./certs/kafka-1:/etc/kafka/secrets
-      - ./certs/clients/admin:/etc/kafka/admin:ro
+      - ./certs/kafka-1:/etc/kafka/secrets  # Хранилища и ключи брокера
+      - ./certs/clients/admin:/etc/kafka/admin:ro # Свойства админ-клиента
 
   kafka-2:
     image: confluentinc/cp-kafka:7.4.4
@@ -65,7 +74,7 @@ services:
     depends_on:
       - zookeeper
     ports:
-      - "29093:29093"
+      - "29093:29093"  # Внешний SSL-порт для клиентов (localhost)
     networks:
       - confluent
     environment:
@@ -103,7 +112,7 @@ services:
     depends_on:
       - zookeeper
     ports:
-      - "39093:39093"
+      - "39093:39093"  # Внешний SSL-порт для клиентов (localhost)
     networks:
       - confluent
     environment:

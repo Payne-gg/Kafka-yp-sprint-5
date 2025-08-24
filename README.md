@@ -2,7 +2,20 @@
 
 ### Предпосылки
 - Docker и Docker Compose
-- Python 3.10+
+- Python 3.12 (Windows): рекомендуется `Python 3.12.x` + venv
+
+### Зависимости для Python-клиентов (проверенная связка)
+- Windows 10/11 x64
+- Python 3.12.x (установить через `winget install -e --id Python.Python.3.12`)
+- Виртуальное окружение: `py -3.12 -m venv .venv`
+- Пакеты: `confluent-kafka==2.5.0`
+  - Установка: `.venv\Scripts\python -m pip install confluent-kafka==2.5.0`
+
+Примечание: при других версиях Python может потребоваться компилятор для сборки пакета. Для 3.12 имеются готовые колёса под Windows.
+
+Если генерируете сертификаты локально (без Docker):
+- OpenSSL (например, `winget install -e --id ShiningLight.OpenSSL.Light`)
+- JDK 17+ (для `keytool`), например, `winget install -e --id EclipseAdoptium.Temurin.17.JDK`
 
 ### 1) Генерация сертификатов (внутри Linux-контейнера)
 
@@ -39,21 +52,23 @@ bash scripts/setup-topics-and-acls.sh
 
 ### 4) Тест продюсера и консьюмера
 
-Установите зависимости:
+Создайте и активируйте виртуальное окружение, установите зависимости:
 ```powershell
-pip install -r clients/requirements.txt
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -U pip
+.venv\Scripts\python -m pip install confluent-kafka==2.5.0
 ```
 
 Отправка сообщений:
 ```powershell
-python clients/producer.py
+.venv\Scripts\python clients/producer.py
 ```
 
 Чтение сообщений:
 ```powershell
-python clients/consumer.py
+.venv\Scripts\python clients/consumer.py
 ```
-Ожидаем, что чтение с `topic-1` разрешено, а по `topic-2` будут ошибки авторизации.
+Ожидаем, что чтение с `topic-1` разрешено, а по `topic-2` возможны ошибки ACL.
 
 ### Примечания
 - Авторизация по SSL использует CN сертификата клиента как principal: `producer-client`, `consumer-client`, `admin-client`.
